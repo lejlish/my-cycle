@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My cycle</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My cycle">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#a8173f">
+<meta name="claude:search" content="A private period tracker that keeps every entry in the viewer's own browser. Tap days on a monthly calendar to mark period days, flow, symptoms and notes, and see average cycle length, the next expected period and an estimated fertile window. Berry-red header with a large countdown, calendar grid with colour-coded days, and a backup panel to copy or restore data. Also known as a menstrual cycle calendar or period diary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf3f1,#1b1013);--card:light-dark(#ffffff,#28181c);--ink:light-dark(#2a1418,#f6e7ea);--mute:light-dark(#7a5d63,#bfa3a9);--line:light-dark(#ecdcdf,#3d282d);--berry:#a8173f;--red:light-dark(#d32f4f,#e8506d);--redsoft:light-dark(#fbe1e6,#4a1e28);--fert:light-dark(#1f7f78,#4cc2b7);--fertsoft:light-dark(#dcf1ef,#163a37)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;margin:0;font-weight:800}h2{font-size:22px;margin-bottom:12px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border-radius:12px;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--card);font-weight:600}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--fert);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--berry);color:#fff;padding:calc(28px + env(safe-area-inset-top)) 0 32px}
+header .wrap{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:flex-end;justify-content:space-between}
+header h1{font-size:clamp(32px,6vw,52px)}
+header p{margin:6px 0 0;opacity:.85;max-width:44ch}
+.big{text-align:right}
+.big b{display:block;font-size:clamp(40px,9vw,72px);line-height:1;font-weight:800}
+.big span{opacity:.9}
+@media(max-width:600px){.big{text-align:left}}
+</style>
+<header>
+ <div class="wrap">
+  <div><h1>My cycle</h1><p>Private: everything you log stays in this browser on this device.</p></div>
+  <div class="big" aria-live="polite"><b id="countdown">–</b><span id="countLabel">Mark your period days to see predictions</span></div>
+ </div>
+</header>
+
+<style>
+main{padding:24px 0 48px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.calhead h2{margin:0;font-size:26px}
+.nav{display:flex;gap:6px}.nav button{padding:0 14px}
+.dow,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dow div{text-align:center;font-size:13px;color:var(--mute);font-weight:600;padding-bottom:4px}
+.day{aspect-ratio:1;min-height:44px;padding:6px;border-radius:14px;border:1px solid var(--line);background:transparent;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;font-weight:600;position:relative}
+.day.out{opacity:.35}
+.day.today{border:2px solid var(--ink)}
+.day.sel{outline:3px solid var(--fert);outline-offset:1px}
+.day.per{background:var(--red);border-color:var(--red);color:#fff}
+.day.pred{background:var(--redsoft);border:2px dashed var(--red)}
+.day.fert{background:var(--fertsoft);border-color:var(--fert)}
+.day.ovu{background:var(--fertsoft);border:2px solid var(--fert)}
+.day i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.7;align-self:flex-end}
+.key{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px;font-size:13px;color:var(--mute)}
+.key span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:5px;vertical-align:-2px;margin-right:6px;background:var(--k);border:2px var(--s,solid) var(--b,var(--k))}
+@media(max-width:600px){.card{padding:14px}.dow,.days{gap:4px}.day{padding:4px;border-radius:10px;font-size:14px}}
+</style>
+<main class="wrap">
+ <div class="grid">
+  <section class="card" aria-label="Calendar">
+   <div class="calhead">
+    <h2 id="month"></h2>
+    <div class="nav"><button id="prev" aria-label="Previous month">‹</button><button id="todayBtn">Today</button><button id="next" aria-label="Next month">›</button></div>
+   </div>
+   <div class="dow"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
+   <div class="days" id="days"></div>
+   <div class="key">
+    <span style="--k:var(--red)">Period</span>
+    <span style="--k:var(--redsoft);--b:var(--red);--s:dashed">Expected period</span>
+    <span style="--k:var(--fertsoft);--b:var(--fert)">Fertile window (estimate)</span>
+    <span style="--k:transparent;--b:var(--ink)">Today</span>
+   </div>
+  </section>
+
+<style>
+.side{display:grid;gap:20px}
+.editor h2{margin-bottom:4px}
+.toggle{width:100%;margin:14px 0;font-size:17px}
+.toggle.on{background:var(--red);border-color:var(--red);color:#fff}
+.lbl{font-weight:600;margin:14px 0 6px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:40px;padding:0 12px;border-radius:999px;font-weight:500}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+textarea{width:100%;min-height:80px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.stats b{display:block;font-size:30px;line-height:1.1;font-weight:800;color:var(--berry)}
+:root[data-theme=dark] .stats b{color:var(--red)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .stats b{color:var(--red)}}
+</style>
+  <div class="side">
+   <section class="card editor" aria-label="Log a day">
+    <h2 id="selTitle">Today</h2>
+    <div class="small" id="selSub"></div>
+    <button class="toggle" id="perToggle" aria-pressed="false">Mark as period day</button>
+    <div id="flowBox">
+     <span class="lbl">Flow</span>
+     <div class="chips" id="flow"></div>
+    </div>
+    <span class="lbl">Symptoms</span>
+    <div class="chips" id="sym"></div>
+    <label class="lbl" for="note">Note</label>
+    <textarea id="note" placeholder="Anything you want to remember about today"></textarea>
+    <div class="small" id="saved" aria-live="polite" style="margin-top:6px">Saved automatically</div>
+   </section>
+   <section class="card" aria-label="Your averages">
+    <h2>Your averages</h2>
+    <div class="stats">
+     <div><b id="avgCycle">–</b><span class="small">Cycle length</span></div>
+     <div><b id="avgPeriod">–</b><span class="small">Period length</span></div>
+     <div><b id="nextDate">–</b><span class="small">Next period (est.)</span></div>
+     <div><b id="fertDate">–</b><span class="small">Fertile window (est.)</span></div>
+    </div>
+    <p class="small" style="margin:14px 0 0">Estimates use your last six cycles (28 days and 5 days until there's enough history). They're for planning only, not for contraception.</p>
+   </section>
+  </div>
+ </div>
+
+<style>
+.lower{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}
+@media(max-width:860px){.lower{grid-template-columns:minmax(0,1fr)}}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+.hist li:first-child{border-top:0}
+.bar{grid-column:1/-1;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar div{height:100%;background:var(--red);border-radius:5px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#importBox{display:none;margin-top:12px}
+</style>
+ <div class="lower">
+  <section class="card" aria-label="Cycle history">
+   <h2>Cycle history</h2>
+   <ul class="hist" id="hist"></ul>
+  </section>
+  <section class="card" aria-label="Backup">
+   <h2>Backup</h2>
+   <p class="small" style="margin:0">Your data lives only in this browser. Clearing browsing data or switching devices will lose it, so copy a backup now and then and keep it somewhere safe, like a private note.</p>
+   <div class="row">
+    <button id="copyBtn">Copy backup</button>
+    <button id="restoreBtn">Restore from backup</button>
+   </div>
+   <div id="importBox">
+    <textarea id="importText" placeholder="Paste your backup text here"></textarea>
+    <div class="row"><button id="importGo">Restore</button><button id="importCancel">Cancel</button></div>
+   </div>
+   <div class="small" id="backupMsg" aria-live="polite" style="margin-top:8px"></div>
+  </section>
+ </div>
+</main>
+
+<script>
+{
+const KEY='mycycle-v1';
+const FLOWS=['Light','Medium','Heavy'];
+const SYMS=['Cramps','Headache','Bloating','Tender breasts','Acne','Tired','Low mood','Irritable','Cravings','Back pain'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const nice=(d,y)=>d.toLocaleDateString(undefined,y?{day:'numeric',month:'short',year:'numeric'}:{day:'numeric',month:'short'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const $=id=>document.getElementById(id);
+
+let data={days:{}};
+try{const s=localStorage.getItem(KEY);if(s){const p=JSON.parse(s);if(p&&p.days)data=p}}catch(e){}
+let storeOk=true;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));$('saved').textContent='Saved automatically'}catch(e){storeOk=false;$('saved').textContent='This browser is blocking storage, so entries will be lost when you close the page. Copy a backup before leaving.'}}
+
+const today=new Date();today.setHours(0,0,0,0);
+let sel=key(today);
+let view=new Date(today.getFullYear(),today.getMonth(),1);
+
+function periods(){
+ const ks=Object.keys(data.days).filter(k=>data.days[k].p).sort();
+ const out=[];
+ for(const k of ks){const last=out[out.length-1];if(last&&diff(last.end,k)<=2)last.end=k;else out.push({start:k,end:k})}
+ return out;
+}
+function stats(){
+ const ps=periods();
+ const cyc=[];for(let i=1;i<ps.length;i++){const c=diff(ps[i-1].start,ps[i].start);if(c>=15&&c<=60)cyc.push(c)}
+ const lastC=cyc.slice(-6),lens=ps.slice(-6).map(p=>diff(p.start,p.end)+1);
+ const avgC=lastC.length?Math.round(lastC.reduce((a,b)=>a+b,0)/lastC.length):28;
+ const avgP=lens.length?Math.round(lens.reduce((a,b)=>a+b,0)/lens.length):5;
+ let next=null,preds=[];
+ if(ps.length){
+  next=addDays(parse(ps[ps.length-1].start),avgC);
+  while(next<addDays(today,-(avgP-1)))next=addDays(next,avgC);
+  for(let i=0;i<3;i++)preds.push(addDays(next,avgC*i));
+ }
+ return{ps,cyc,avgC,avgP,next,preds,real:{c:lastC.length,p:lens.length}};
+}
+
+function marks(st){
+ const m={};
+ for(const s of st.preds){
+  for(let i=0;i<st.avgP;i++){const k=key(addDays(s,i));if(!data.days[k]?.p)m[k]='pred'}
+  const ov=addDays(s,-14);
+  for(let i=-5;i<=1;i++){const k=key(addDays(ov,i));if(!m[k]&&!data.days[k]?.p)m[k]=i===0?'ovu':'fert'}
+ }
+ return m;
+}
+
+function render(){
+ const st=stats(),m=marks(st);
+ $('month').textContent=MONTHS[view.getMonth()]+' '+view.getFullYear();
+ const first=addDays(view,-((view.getDay()+6)%7));
+ let h='';
+ for(let i=0;i<42;i++){
+  const d=addDays(first,i),k=key(d),e=data.days[k]||{};
+  if(i===35&&d.getMonth()!==view.getMonth())break;
+  const cls=['day'];
+  if(d.getMonth()!==view.getMonth())cls.push('out');
+  if(k===key(today))cls.push('today');
+  if(k===sel)cls.push('sel');
+  if(e.p)cls.push('per');else if(m[k])cls.push(m[k]);
+  const has=(e.sym&&e.sym.length)||e.note;
+  const lab=nice(d,true)+(e.p?', period':m[k]==='pred'?', expected period':m[k]?', fertile window estimate':'')+(has?', has notes':'');
+  h+=`<button class="${cls.join(' ')}" data-k="${k}" aria-label="${esc(lab)}">${d.getDate()}${has?'<i></i>':''}</button>`;
+ }
+ $('days').innerHTML=h;
+
+ // header + stats
+ if(st.next){
+  const n=diff(key(today),key(st.next));
+  const cur=st.ps.find(p=>diff(p.start,key(today))>=0&&diff(key(today),p.end)>=0);
+  if(cur){const day=diff(cur.start,key(today))+1;$('countdown').textContent='Day '+day;$('countLabel').textContent='of your period'}
+  else if(n>0){$('countdown').textContent=n+(n===1?' day':' days');$('countLabel').textContent='until your next period (est. '+nice(st.next)+')'}
+  else if(n===0){$('countdown').textContent='Today';$('countLabel').textContent='your period is expected'}
+  else{$('countdown').textContent=(-n)+(n===-1?' day':' days')+' late';$('countLabel').textContent='expected '+nice(st.next)}
+  $('nextDate').textContent=nice(st.next);
+  const ov=addDays(st.next,-14);
+  $('fertDate').textContent=nice(addDays(ov,-5))+'–'+addDays(ov,1).getDate();
+ }else{
+  $('countdown').textContent='–';$('countLabel').textContent='Tap a day and mark it as a period day to begin';
+  $('nextDate').textContent='–';$('fertDate').textContent='–';
+ }
+ $('avgCycle').textContent=st.real.c?st.avgC+' days':'–';
+ $('avgPeriod').textContent=st.real.p?st.avgP+' days':'–';
+
+ // history
+ if(!st.ps.length){$('hist').innerHTML='<li><span class="small">No periods logged yet. Your past periods will appear here with their lengths.</span></li>'}
+ else{
+  const rows=[];
+  for(let i=st.ps.length-1;i>=0&&rows.length<12;i--){
+   const p=st.ps[i],len=diff(p.start,p.end)+1,nx=st.ps[i+1];
+   const c=nx?diff(p.start,nx.start):null;
+   rows.push(`<li><span><b>${esc(nice(parse(p.start),true))}</b> · ${len} day${len>1?'s':''} of bleeding</span><span class="small">${c?c+'-day cycle':'current cycle'}</span><div class="bar"><div style="width:${Math.min(100,((c||diff(p.start,key(today))+1)/45)*100)}%"></div></div></li>`);
+  }
+  $('hist').innerHTML=rows.join('');
+ }
+ renderEditor();
+}
+
+function renderEditor(){
+ const d=parse(sel),e=data.days[sel]||{};
+ $('selTitle').textContent=sel===key(today)?'Today':d.toLocaleDateString(undefined,{weekday:'long'});
+ $('selSub').textContent=nice(d,true);
+ const t=$('perToggle');t.classList.toggle('on',!!e.p);t.setAttribute('aria-pressed',!!e.p);
+ t.textContent=e.p?'Period day ✓ (tap to remove)':'Mark as period day';
+ $('flowBox').style.display=e.p?'':'none';
+ $('flow').innerHTML=FLOWS.map(f=>`<button data-f="${f}" aria-pressed="${e.flow===f}">${f}</button>`).join('');
+ $('sym').innerHTML=SYMS.map(s=>`<button data-s="${s}" aria-pressed="${!!(e.sym&&e.sym.includes(s))}">${s}</button>`).join('');
+ if(document.activeElement!==$('note'))$('note').value=e.note||'';
+}
+
+function edit(fn){
+ const e=data.days[sel]||{};fn(e);
+ if(!e.p)delete e.flow;
+ if(!e.p&&!(e.sym&&e.sym.length)&&!e.note)delete data.days[sel];else data.days[sel]=e;
+ save();
+}
+
+$('days').addEventListener('click',ev=>{const b=ev.target.closest('.day');if(!b)return;sel=b.dataset.k;const d=parse(sel);if(d.getMonth()!==view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);render()});
+$('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);render()};
+$('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render()};
+$('todayBtn').onclick=()=>{view=new Date(today.getFullYear(),today.getMonth(),1);sel=key(today);render()};
+$('perToggle').onclick=()=>{edit(e=>{e.p=e.p?0:1});render()};
+$('flow').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;edit(e=>{e.flow=e.flow===b.dataset.f?undefined:b.dataset.f});renderEditor()});
+$('sym').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;edit(e=>{const s=e.sym||[];const i=s.indexOf(b.dataset.s);i<0?s.push(b.dataset.s):s.splice(i,1);e.sym=s});render()});
+let nt;$('note').addEventListener('input',()=>{clearTimeout(nt);const v=$('note').value;nt=setTimeout(()=>{edit(e=>{e.note=v.trim()?v:''});render()},400)});
+document.addEventListener('keydown',ev=>{if(ev.target.closest('textarea,input'))return;if(ev.key==='ArrowLeft')$('prev').click();if(ev.key==='ArrowRight')$('next').click()});
+
+$('copyBtn').onclick=async()=>{
+ const txt=JSON.stringify(data);
+ try{await navigator.clipboard.writeText(txt);$('backupMsg').textContent='Backup copied. Paste it somewhere private to keep it safe.'}
+ catch(e){$('importBox').style.display='block';$('importText').value=txt;$('importText').select();$('backupMsg').textContent='Copying was blocked, so the backup is shown above. Select it and copy it yourself.'}
+};
+$('restoreBtn').onclick=()=>{$('importBox').style.display='block';$('importText').value='';$('importText').focus();$('backupMsg').textContent='Restoring replaces what is logged here now.'};
+$('importCancel').onclick=()=>{$('importBox').style.display='none';$('backupMsg').textContent=''};
+$('importGo').onclick=()=>{
+ try{const p=JSON.parse($('importText').value);if(!p||typeof p.days!=='object')throw 0;
+  const clean={days:{}};
+  for(const[k,v]of Object.entries(p.days)){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v==='object')clean.days[k]={p:v.p?1:0,flow:FLOWS.includes(v.flow)?v.flow:undefined,sym:Array.isArray(v.sym)?v.sym.filter(s=>SYMS.includes(s)):[],note:typeof v.note==='string'?v.note:''}}
+  data=clean;save();$('importBox').style.display='none';$('backupMsg').textContent='Backup restored.';render();
+ }catch(e){$('backupMsg').textContent="That doesn't look like a backup from this tracker. Check you pasted the whole text."}
+};
+
+render();
+}
+</script>
+</body>
+</html>
